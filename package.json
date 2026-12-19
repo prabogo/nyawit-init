@@ -1,0 +1,32 @@
+{
+  "name": "nyawit-init",
+  "version": "0.1.0",
+  "description": "Inject spec-to-test driven development context into a repository and optionally connect the Nyawit MCP.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "nyawit-init": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "bun run typecheck && bun test && bun run build"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "bun@1.4.0"
+}
