@@ -14,8 +14,11 @@ Before RED, a human must freeze the expectation for the spec's blueprint type:
 Author it with `create_contract`, then `request_contract_review`, then stop. Never
 implement before sign-off. After a human says go, call `get_contract` and verify both:
 `status: "approved"` and `approved_digest` equals the digest you submitted. If either
-is missing, report `blocked: awaiting contract sign-off` and stop. A derived schema
-never satisfies the gate.
+is missing, report `blocked: awaiting contract sign-off` and stop. If rejected, fix the
+artifact using `latestSignoff.comment`; the next upload returns that note as
+`previousRejection`. UI mockups are shared by bundle digest: one approved bundle can
+cover several specs, and each spec checks its route and selectors against it. A
+derived schema never satisfies the gate.
 
 ## 1. Spec
 

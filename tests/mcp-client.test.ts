@@ -151,6 +151,15 @@ describe("checkMcpContracts", () => {
               type: "text",
               text: JSON.stringify([
                 { id: "c1", subject: "op:GET /other", status: "approved" },
+                {
+                  id: "c2",
+                  subject: "op:POST /checkout",
+                  status: "rejected",
+                  latestSignoff: {
+                    decision: "rejected",
+                    comment: "Add the error state.",
+                  },
+                },
               ]),
             },
           ],
@@ -164,5 +173,107 @@ describe("checkMcpContracts", () => {
     expect(result.ok).toBe(true);
     expect(result.tools).toContain("get_contract_diff");
     expect(result.missingContracts[0]).toContain("op:POST /checkout");
+    expect(result.rejectedContracts[0]).toMatchObject({
+      subject: "op:POST /checkout",
+      comment: "Add the error state.",
+    });
+  });
+
+  test("matches a shared UI mockup contract through spec usages", async () => {
+    const fetchImpl = stub((_url, init) => {
+      const body = JSON.parse(String(init.body)) as { id: number; method: string };
+      if (body.method === "initialize") {
+        return jsonResponse({ jsonrpc: "2.0", id: 1, result: {} });
+      }
+      if (body.method === "tools/list") {
+        return jsonResponse({
+          jsonrpc: "2.0",
+          id: 2,
+          result: {
+            tools: [
+              { name: "create_contract" },
+              { name: "request_contract_review" },
+              { name: "get_contract" },
+              { name: "list_contracts" },
+              { name: "get_contract_diff" },
+            ],
+          },
+        });
+      }
+      if (body.id === 3) {
+        return jsonResponse({
+          jsonrpc: "2.0",
+          id: 3,
+          result: {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify([
+                  {
+                    id: "spec_login",
+                    name: "Login",
+                    metadata: { builder: "ui-scenario", route: "index.html" },
+                  },
+                  {
+                    id: "spec_dashboard",
+                    name: "Dashboard",
+                    metadata: { builder: "ui-scenario", route: "dashboard.html" },
+                  },
+                  {
+                    id: "spec_rejected",
+                    name: "Settings",
+                    metadata: { builder: "ui-scenario", route: "settings.html" },
+                  },
+                ]),
+              },
+            ],
+          },
+        });
+      }
+      return jsonResponse({
+        jsonrpc: "2.0",
+        id: 4,
+        result: {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify([
+                {
+                  id: "c1",
+                  kind: "ui-mockup",
+                  subject: "mockup:aaa",
+                  status: "approved",
+                  usages: [
+                    { specId: "spec_login", route: "index.html" },
+                    { specId: "spec_dashboard", route: "dashboard.html" },
+                  ],
+                },
+                {
+                  id: "c2",
+                  kind: "ui-mockup",
+                  subject: "mockup:bbb",
+                  status: "rejected",
+                  usages: [{ specId: "spec_rejected", route: "settings.html" }],
+                  latestSignoff: {
+                    decision: "rejected",
+                    comment: "Add the settings error state.",
+                  },
+                },
+              ]),
+            },
+          ],
+        },
+      });
+    });
+    const result = await checkMcpContracts(
+      { url: "http://localhost:8080/mcp", token },
+      fetchImpl,
+    );
+    expect(result.ok).toBe(true);
+    expect(result.missingContracts).toHaveLength(1);
+    expect(result.missingContracts[0]).toContain("Settings");
+    expect(result.rejectedContracts[0]).toMatchObject({
+      comment: "Add the settings error state.",
+    });
   });
 });

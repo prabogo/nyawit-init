@@ -193,11 +193,18 @@ export async function checkMcp(
     clearTimeout(timer);
   }
 }
+export type RejectedContractNote = {
+  label: string;
+  subject: string;
+  comment: string | null;
+};
+
 export type ContractCoverage = {
   ok: boolean;
   message: string;
   tools: string[];
   missingContracts: string[];
+  rejectedContracts: RejectedContractNote[];
 };
 
 function parseContentJson(payload: unknown): unknown {
@@ -292,17 +299,53 @@ export async function checkMcpContracts(
     const specs = arrayFrom(parseContentJson(specsPayload), "specs") ?? [];
     const contracts = arrayFrom(parseContentJson(contractsPayload), "contracts") ?? [];
     const approved = new Set<string>();
+    const approvedUiUsages = new Set<string>();
+    const rejected = new Map<string, { comment: string | null }>();
+    const rejectedUiUsages = new Map<string, { comment: string | null }>();
     for (const contract of contracts) {
-      if (
-        typeof contract === "object" &&
-        contract !== null &&
-        (contract as { status?: unknown }).status === "approved" &&
-        typeof (contract as { subject?: unknown }).subject === "string"
-      ) {
-        approved.add((contract as { subject: string }).subject);
+      if (typeof contract !== "object" || contract === null) continue;
+      const record = contract as Record<string, unknown>;
+      const subject = typeof record.subject === "string" ? record.subject : null;
+      if (!subject) continue;
+      const usageKeys = Array.isArray(record.usages)
+        ? record.usages.flatMap((usage) => {
+            if (typeof usage !== "object" || usage === null) return [];
+            const entry = usage as Record<string, unknown>;
+            return typeof entry.specId === "string" && typeof entry.route === "string"
+              ? [`${entry.specId}:${entry.route}`]
+              : [];
+          })
+        : [];
+      if (record.status === "approved") {
+        approved.add(subject);
+        for (const key of usageKeys) {
+          approvedUiUsages.add(key);
+        }
+        continue;
+      }
+      const signoff =
+        typeof record.latestSignoff === "object" && record.latestSignoff !== null
+          ? (record.latestSignoff as Record<string, unknown>)
+          : null;
+      if (record.status === "rejected" || signoff?.decision === "rejected") {
+        const note = {
+          comment:
+            typeof signoff?.comment === "string" && signoff.comment.length > 0
+              ? signoff.comment
+              : null,
+        };
+        if (!rejected.has(subject)) {
+          rejected.set(subject, note);
+        }
+        for (const key of usageKeys) {
+          if (!rejectedUiUsages.has(key)) {
+            rejectedUiUsages.set(key, note);
+          }
+        }
       }
     }
     const missingContracts: string[] = [];
+    const rejectedContracts: RejectedContractNote[] = [];
     for (const spec of specs) {
       if (typeof spec !== "object" || spec === null) continue;
       const record = spec as Record<string, unknown>;
@@ -313,9 +356,11 @@ export async function checkMcpContracts(
           : {};
       const builder = metadata.builder;
       let subject: string | null = null;
+      let uiUsage: string | null = null;
       if (builder === "ui-scenario") {
         const route = typeof metadata.route === "string" ? metadata.route : "index.html";
         subject = `spec:${record.id}:${route}`;
+        uiUsage = `${record.id}:${route}`;
       } else if (builder === "api" || builder === "graphql") {
         const operation = metadata.operation;
         if (typeof operation === "string") {
@@ -324,8 +369,18 @@ export async function checkMcpContracts(
             : `op:${operation}`;
         }
       }
-      if (subject && !approved.has(subject)) {
-        missingContracts.push(`${record.name ?? record.id} (${subject})`);
+      const hasApproved =
+        subject !== null &&
+        (approved.has(subject) || (uiUsage !== null && approvedUiUsages.has(uiUsage)));
+      if (subject && !hasApproved) {
+        const label = `${record.name ?? record.id} (${subject})`;
+        missingContracts.push(label);
+        const note =
+          (uiUsage !== null ? rejectedUiUsages.get(uiUsage) : undefined) ??
+          rejected.get(subject);
+        if (note) {
+          rejectedContracts.push({ label, subject, comment: note.comment });
+        }
       }
     }
     return {
@@ -333,6 +388,7 @@ export async function checkMcpContracts(
       message: `contract tools ${tools.filter((name) => name.includes("contract")).join(", ") || "missing"}`,
       tools,
       missingContracts,
+      rejectedContracts,
     };
   } catch (error) {
     return {
@@ -340,6 +396,7 @@ export async function checkMcpContracts(
       message: describeError(error),
       tools: [],
       missingContracts: [],
+      rejectedContracts: [],
     };
   } finally {
     clearTimeout(timer);

@@ -27,7 +27,11 @@ Use the configured endpoint; do not start a separate portal per repository.
    `status: approved` with `approved_digest` equal to the digest you submitted.
    Otherwise report `blocked: awaiting contract sign-off` and stop. Approval is
    human-only and there is no `approve_contract` MCP tool. A changed contract
-   needs a new upload and sign-off.
+   needs a new upload and sign-off. Contract reads return `latestSignoff` and
+   `previousRejection`: if rejected, act on `latestSignoff.comment`; the next
+   upload links the rejected contract and returns its note as `previousRejection`.
+   UI mockups are shared by bundle digest: uploading the same zip for several specs
+   reuses one contract, and one approval covers them all.
 3. **Author**: `create_scenario` for UI journeys or `create_spec` for
    API/GraphQL/custom Playwright (`qa.request`, fixture `env("KEY")`);
    `update_spec` to refine. Use `create_suite` / `update_suite` if setup is
@@ -65,5 +69,7 @@ secrets.
 
 Use `run_spec` / `run_flow` only for ad-hoc runs; `run_spec` accepts
 `failedOnly` to retry failed tests. Destructive/admin operations (deletes,
-cancels, cycle administration, runner status), sign-off and contract
-approval/rejection are not exposed over MCP; use the dashboard or REST API.
+cancels, cycle administration, runner status), sign-off writes and contract
+approval/rejection actions are not exposed over MCP; use the dashboard or REST
+API. Contract reads still return `latestSignoff` and `previousRejection` so an
+agent can act on a rejection note.

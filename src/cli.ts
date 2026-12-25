@@ -336,6 +336,11 @@ async function doctor(root: string, args: ParsedArgs): Promise<number> {
         for (const spec of coverage.missingContracts) {
           console.log(`  warn ${spec} has no approved contract`);
         }
+        for (const note of coverage.rejectedContracts) {
+          console.log(
+            `  note ${note.label} was rejected${note.comment !== null ? `: ${note.comment}` : ""}`,
+          );
+        }
       }
     }
   }

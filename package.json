@@ -1,6 +1,6 @@
 {
   "name": "nyawit-init",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Inject spec-to-test driven development context into a repository and optionally connect the Nyawit MCP.",
   "license": "MIT",
   "type": "module",

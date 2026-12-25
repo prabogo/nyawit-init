@@ -39,6 +39,13 @@ A UI bundle must include the `testIds` your spec will use; they are the selector
 contract. A bundle that shows only the happy path will be rejected — include the
 `empty`, `loading` and `error` states.
 
+A UI mockup contract is shared by bundle digest. If several UI specs use the same
+zip, upload it for each spec (same bytes); `create_contract` returns the same shared
+contract and records every spec/route in `usages`. One approval covers all of them,
+and each spec's gate checks its own route and selectors against the shared bundle.
+Uploading a different zip creates a new bundle and moves only the specs you attach
+to it.
+
 An API schema must be **authored from the requirement**, not inferred from your own
 current responses. `provenance: derived` never counts as a contract; it is a draft
 for a human to fix. A human may promote a derived schema to `authored` during
@@ -81,6 +88,12 @@ approved digest, or implementing a change the approved version does not describe
 violation, even if the change is small and even if the new version would obviously
 pass review.
 
+When a contract is rejected, `get_contract` returns the reviewer's note in
+`latestSignoff.comment`. Fix the artifact against that feedback and upload a new
+version; the portal links it to the rejected row (`supersedesId`) and returns the
+note in `previousRejection`, so the next revision carries the rejection reference
+automatically. Do not ask the human to repeat a note that is already returned.
+
 If you believe the approved contract is wrong, say so and stop. Do not route around it
 by implementing something adjacent that you think is better.
 
@@ -91,7 +104,7 @@ by implementing something adjacent that you think is better.
 | `draft` | finish the artifact, then `request_contract_review` |
 | `in_review` | stop; report `blocked: awaiting contract sign-off` |
 | `approved` | check digest, confirm a human said go, then implement |
-| `rejected` | read the reviewer's note, fix the artifact, upload a new version, request review again |
+| `rejected` | read `latestSignoff.comment`, fix the artifact, upload a new version, request review again |
 | `stale` | the contract changed after approval; request review and wait for a new sign-off |
 
 A revision that produces no new digest (same bytes) is not a new contract and does not

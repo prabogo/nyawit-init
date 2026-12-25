@@ -120,7 +120,7 @@ are shown once; the portal stores only a hash. Error messages are redacted.
 
 | Policy step | Nyawit |
 |---|---|
-| Contract | author the `ui-mockup`, `api-schema` or `graphql-schema`, call `create_contract` then `request_contract_review`, and stop; continue only after a human signs off and `get_contract` returns `status: approved` with the digest you submitted |
+| Contract | author the `ui-mockup`, `api-schema` or `graphql-schema`, call `create_contract` then `request_contract_review`, and stop; continue only after a human signs off and `get_contract` returns `status: approved` with the digest you submitted. If rejected, act on `latestSignoff.comment`; the next upload returns that note as `previousRejection`. UI mockups are shared by bundle digest, so uploading the same zip across specs reuses one contract and one approval covers all linked specs |
 | RED | create the spec (`create_scenario` for UI, `create_spec` for API/GraphQL/custom), then call `verify_change` with `specs: [specId]` or a commit/diff; red must fail |
 | GREEN | implement, then call `verify_change` again until `verdict: met`; green must pass |
 | REFACTOR | refactor, then repeat `verify_change`; only `definitionOfDone.passed: true` completes the cycle |
@@ -128,8 +128,9 @@ are shown once; the portal stores only a hash. Error messages are redacted.
 
 The MCP surface is lean by design: discover, contract, author, verify with
 `verify_change`, and inspect with `get_run` / `get_run_evidence`; destructive,
-admin and human-only tools (including contract approval/rejection and sign-off)
-live in the dashboard and REST API.
+admin and human-only actions (including contract approval/rejection and sign-off
+writes) live in the dashboard and REST API. Contract reads still return the
+latest decision and previous rejection note.
 
 ## Development
 
